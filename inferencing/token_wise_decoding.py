@@ -49,8 +49,8 @@ def shortlist_from_logits(
             kept_idx_sorted = torch.cat([kept_idx_sorted, torch.tensor([eos_token_id], device=kept_idx_sorted.device)])
 
     kept_logp = log_probs.index_select(dim=-1, index=kept_idx_sorted)
-    print_log_to_txt("probs:- " + str(kept_logp[:30]))
-    print_log_to_txt("ids:- " + str(kept_idx_sorted[:30]))
+    #print_log_to_txt("probs:- " + str(kept_logp[:30]))
+    #print_log_to_txt("ids:- " + str(kept_idx_sorted[:30]))
 
     return kept_idx_sorted, kept_logp
 
@@ -68,7 +68,7 @@ def critic_values_for_candidates(
     attn = torch.ones_like(seqs, dtype=torch.long, device=device)
     out = critic(input_ids=seqs, attention_mask=attn, return_dict=True)
     values = out.logits.squeeze(-1)
-    print_log_to_txt("Critic logits:- "+ str(values[:30]))
+    #print_log_to_txt("Critic logits:- "+ str(values[:30]))
     return values
 
 def print_candidates_table(
@@ -81,15 +81,15 @@ def print_candidates_table(
 ):
     K = cand_ids.size(0)
     header = f"{'#':<3}{'TokenId':>8}{'BaseLogP':>12}{'Value':>10}{'Combined':>12}   Token(text)"
-    print_log_to_txt(header)
-    print_log_to_txt("-" * len(header))
+    #print_log_to_txt(header)
+    #print_log_to_txt("-" * len(header))
     order = torch.argsort(combined, descending=True)
     rows = min(K, max_rows)
     for r in range(rows):
         i = order[r].item()
         tid = cand_ids[i].item()
         tok_text = repr(tokenizer.decode([tid], skip_special_tokens=True).replace("\n", "\\n"))
-        print_log_to_txt(f"{r:<3}{tid:>8}{base_logp[i].item():>12.3f}{values[i].item():>10.3f}{combined[i].item():>12.3f}   {tok_text}")
+        #print_log_to_txt(f"{r:<3}{tid:>8}{base_logp[i].item():>12.3f}{values[i].item():>10.3f}{combined[i].item():>12.3f}   {tok_text}")
 
 def decode_loop(
     actor: AutoModelForCausalLM,
@@ -148,9 +148,9 @@ def decode_loop(
         # print("scale:- ", scale)
         combined = base_logp + lambda_val * vals
 
-        print_log_to_txt(f"\n--- Step {step} | K={cand_ids.numel()} | λ={lambda_val} | mode={mode} ---")
+        #print_log_to_txt(f"\n--- Step {step} | K={cand_ids.numel()} | λ={lambda_val} | mode={mode} ---")
         cur_txt = tokenizer.decode(input_ids[0], skip_special_tokens=True)
-        print_log_to_txt("[Prefix] "+ repr(cur_txt))
+        #print_log_to_txt("[Prefix] "+ repr(cur_txt))
         print_candidates_table(tokenizer, cand_ids, base_logp, vals, combined, max_rows=10)
 
         if mode == "greedy":
@@ -169,15 +169,15 @@ def decode_loop(
         total_gen += 1
 
         if eos_id is not None and next_token.item() == eos_id:
-            print_log_to_txt("\n[EOS reached] stopping.")
+            #print_log_to_txt("\n[EOS reached] stopping.")
             break
 
         if total_gen >= max_new_tokens:
-            print_log_to_txt("\n[max_new_tokens reached] stopping.")
+            #print_log_to_txt("\n[max_new_tokens reached] stopping.")
             break
 
     final = tokenizer.decode(input_ids[0], skip_special_tokens=True)
-    print_log_to_txt("\n[Final Output]\n"+ final)
+    #print_log_to_txt("\n[Final Output]\n"+ final)
     return final
 
 def main():
@@ -185,7 +185,7 @@ def main():
         "actor_path": "meta-llama/Llama-3.2-3B-Instruct",
         "critic_path": "samhitha2601/llama-3.2-3b-gsm8k-ppo-verl-step12",
         "max_new_tokens": 512,
-        "top_k": 256,
+        "top_k": 4,
         "top_p": 1.0,
         "lambda_val": 0.8,
         "zscore_values": False,
@@ -235,16 +235,16 @@ def main():
     except Exception:
         pass
 
-    print_log_to_txt("Loading gsm8k test dataset...")
-    dataset = load_dataset("gsm8k", "main", split="test")
+    #print_log_to_txt("Loading gsm8k test dataset...")
+    dataset = load_dataset("gsm8k", "main", split="test[:3]")
     results = []
-    print_log_to_txt(f"Starting benchmark on {len(dataset)} samples...")
+    #print_log_to_txt(f"Starting benchmark on {len(dataset)} samples...")
 
     for i, sample in enumerate(dataset):
         prompt = sample['question']
         print(f"Processing sample {i+1}/{len(dataset)}")
-        print_log_to_txt(f"Processing sample {i+1}/{len(dataset)}")
-        print_log_to_txt(f"Question:- {prompt}")
+        #print_log_to_txt(f"Processing sample {i+1}/{len(dataset)}")
+        #print_log_to_txt(f"Question:- {prompt}")
         generation = decode_loop(
             actor=actor,
             critic=critic,
@@ -265,13 +265,13 @@ def main():
             "ground_truth_answer": sample['answer'],
             "generated_answer": generation
         })
-        print_log_to_txt(f"Ground Truth Answer:- {sample['answer']}")
-        print_log_to_txt(f"Generated Answer:- {generation}")
+        #print_log_to_txt(f"Ground Truth Answer:- {sample['answer']}")
+        #print_log_to_txt(f"Generated Answer:- {generation}")
     output_filename = "gsm8k_results.json"
     with open(output_filename, "w") as f:
         json.dump(results, f, indent=2)
     
-    print_log_to_txt(f"Benchmark complete. Results saved to {output_filename}")
+    #print_log_to_txt(f"Benchmark complete. Results saved to {output_filename}")
 
     del actor, critic
     torch.cuda.empty_cache()
